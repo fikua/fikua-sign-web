@@ -152,34 +152,40 @@ export async function renderUser(main, clientId) {
     <button class="btn ${u.active ? 'danger' : ''}" type="button" id="u-active" data-testid="toggle-active">${u.active ? 'Desactiva' : 'Activa'}</button>`
 
   $('#u-rotate', main).addEventListener('click', async e => {
+    // After an await the event has no currentTarget any more.
+    const button = e.currentTarget
     const ok = await confirm({ title: 'Rotar el secret', ok: 'Rota', iconName: 'lock',
       text: `El secret actual de ${u.clientId} deixa de valer ara mateix; els tokens ja emesos duren fins a una hora. Cal canviar-lo al client alhora.` })
     if (!ok) return
     try {
-      const s = await busy(e.currentTarget, () => api.rotateSecret(u.clientId))
+      const s = await busy(button, () => api.rotateSecret(u.clientId))
       showSecrets({ eyebrow: 'Secret nou', title: u.clientId, lede: 'L\'anterior ja no val.',
         rows: [{ label: 'client_secret', value: s.clientSecret }], next: `#/usuari/${encodeURIComponent(u.clientId)}` })
     } catch (err) { toast(errorText(err), 'error') }
   })
   $('#u-cred', main).addEventListener('click', async e => {
+    // After an await the event has no currentTarget any more.
+    const button = e.currentTarget
     const ok = await confirm({ title: 'Nova credencial', ok: 'Crea-la', iconName: 'plus',
       text: `Fikua Signatura crearà una clau nova per a ${u.clientId}. Quedarà pendent de certificat.` })
     if (!ok) return
     try {
-      const c = await busy(e.currentTarget, () => api.createCredential(u.clientId))
+      const c = await busy(button, () => api.createCredential(u.clientId))
       showSecrets({ eyebrow: 'Credencial creada', title: c.credentialId, lede: 'Pendent de certificat.',
         rows: [{ label: 'credentialID', value: c.credentialId }, { label: 'Contrasenya de la credencial (PIN)', value: c.credentialPassword }],
         next: `#/credencial/${encodeURIComponent(c.credentialId)}` })
     } catch (err) { toast(errorText(err), 'error') }
   })
   $('#u-active', main).addEventListener('click', async e => {
+    // After an await the event has no currentTarget any more.
+    const button = e.currentTarget
     if (u.active) {
       const ok = await confirm({ title: `Desactivar ${u.clientId}`, ok: 'Desactiva', danger: true,
         text: `Deixa de signar ara mateix, també amb els tokens que ja té (${live.length} ${live.length === 1 ? 'credencial' : 'credencials'}). Es pot tornar a activar.` })
       if (!ok) return
     }
     try {
-      await busy(e.currentTarget, () => api.setActive(u.clientId, !u.active))
+      await busy(button, () => api.setActive(u.clientId, !u.active))
       toast(u.active ? 'Usuari desactivat' : 'Usuari activat')
       await renderUser(main, clientId)
     } catch (err) { toast(errorText(err), 'error') }
