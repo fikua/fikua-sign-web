@@ -112,6 +112,7 @@ func (h *Handlers) Logout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !sameOrigin(r, h.public) || !session.SameCSRF(s, r.Header.Get(CSRFHeader)) {
+		h.log.WarnContext(r.Context(), "request refused", "reason", "csrf")
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "csrf"})
 		return
 	}
@@ -132,6 +133,7 @@ func (h *Handlers) Authorized(next func(w http.ResponseWriter, r *http.Request, 
 			return
 		}
 		if !safeMethod(r.Method) && (!sameOrigin(r, h.public) || !session.SameCSRF(s, r.Header.Get(CSRFHeader))) {
+			h.log.WarnContext(r.Context(), "request refused", "reason", "csrf")
 			writeJSON(w, http.StatusForbidden, map[string]string{"error": "csrf"})
 			return
 		}

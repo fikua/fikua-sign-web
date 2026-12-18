@@ -30,6 +30,7 @@ Fikua Sign checks the token again (issuer, audience `https://dss-admin.fikua.com
 | `ADMIN_API_URL` | | Fikua Sign's administration port: `http://fikua-digital-signature-service:9092` |
 | `SESSION_IDLE`, `SESSION_MAX` | `30m`, `8h` | |
 | `LISTEN_ADDR` | `:8080` | |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES` | | Traces, metrics and logs over OTLP/HTTP to the platform Collector. Without the endpoint, logs only go to stdout |
 
 The client's `jwks.url` in Keycloak must reach `/auth/jwks` (in production `http://fikua-sign-web:8080/auth/jwks`, on `traefik-public`).
 
