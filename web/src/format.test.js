@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   esc, certState, credState, proposeClientId, validClientId, filterUsers, filterCredentials,
-  certificateTree, summary, commonName, initials, errorText, daysUntil,
+  certificateRows, filterCertificates, pkiCa, certEnv, certPhase, expiryText, summary, commonName, initials, errorText, daysUntil,
 } from './format.js'
 
 const now = new Date('2026-11-25T10:00:00Z')
@@ -51,16 +51,54 @@ test('filters', () => {
   assert.deepEqual(filterCredentials(creds, 'altia', 'pending').map(c => c.id), ['a-2'])
 })
 
-test('certificateTree groups by issuer and certificate', () => {
-  const tree = certificateTree([
+test('certificateRows: one row per certificate, the most urgent first', () => {
+  const rows = certificateRows([
     { id: 'a-1', status: 'active', certificate: cert('2028-01-01T00:00:00Z', 'h1') },
     { id: 'a-2', status: 'active', certificate: cert('2028-01-01T00:00:00Z', 'h1') },
-    { id: 'b-1', status: 'active', certificate: cert('2028-01-01T00:00:00Z', 'h2', 'CN=Altra CA') },
-    { id: 'c-1', status: 'revoked', certificate: cert('2028-01-01T00:00:00Z', 'h3') },
+    { id: 'b-1', status: 'active', certificate: cert('2026-12-05T00:00:00Z', 'h2', 'CN=Sandbox Seals CA (TEST),O=Sandbox') },
+    { id: 'c-1', status: 'revoked', certificate: cert('2026-11-01T00:00:00Z', 'h3') },
     { id: 'd-1', status: 'pending', certificate: null },
-  ])
-  assert.deepEqual(tree.map(i => commonName(i.issuer)), ['Altra CA', 'Arrel de proves'])
-  assert.deepEqual(tree[1].certificates.map(c => c.credentials), [['a-1', 'a-2']])
+  ], now)
+  assert.deepEqual(rows.map(r => r.credentials), [['b-1'], ['a-1', 'a-2']])
+  assert.deepEqual(rows.map(r => r.phase), ['expiring', 'valid'])
+  assert.equal(rows[0].issuerName, 'Sandbox Seals CA (TEST)')
+  assert.equal(rows[0].ca.crl, 'https://pki.fikua.com/sandbox-qtsp/ca-seals.crl')
+  assert.equal(rows[1].ca, null)
+  assert.equal(rows[1].selfSigned, false)
+})
+
+test('filterCertificates', () => {
+  const rows = [
+    { name: 'Segell DEV (TEST)', issuerName: 'Sandbox Seals CA (TEST)', serialNumber: '0A', credentials: ['x-1'], phase: 'valid' },
+    { name: 'Laura Prova', issuerName: 'Sandbox Persons CA (TEST)', serialNumber: '0B', credentials: ['y-1'], phase: 'expired' },
+  ]
+  assert.deepEqual(filterCertificates(rows, 'persons', '').map(r => r.name), ['Laura Prova'])
+  assert.deepEqual(filterCertificates(rows, 'x-1', '').map(r => r.name), ['Segell DEV (TEST)'])
+  assert.deepEqual(filterCertificates(rows, '', 'valid').map(r => r.name), ['Segell DEV (TEST)'])
+  assert.deepEqual(filterCertificates(rows, 'laura', 'valid'), [])
+})
+
+test('pkiCa', () => {
+  const ca = pkiCa('CN=Sandbox Access CA PRO (TEST),O=Sandbox Access Certificate Authority (TEST),C=ES')
+  assert.equal(ca.crt, 'https://pki.fikua.com/sandbox-access/ca-access-pro.crt')
+  assert.equal(ca.root, 'Sandbox Access Root CA (TEST)')
+  assert.equal(pkiCa('CN=Fikua DSS Mock TSP Root CA (test)'), null)
+})
+
+test('certEnv', () => {
+  assert.equal(certEnv('CN=EUDIStack Sandbox STG (TEST),O=Altia'), 'STG')
+  assert.equal(certEnv('CN=Laura Prova'), '')
+})
+
+test('certPhase and expiryText', () => {
+  assert.equal(certPhase(cert('2026-11-20T00:00:00Z'), now), 'expired')
+  assert.equal(certPhase(cert('2026-12-20T00:00:00Z'), now), 'expiring')
+  assert.equal(certPhase(cert('2027-06-01T00:00:00Z'), now), 'valid')
+  assert.equal(expiryText('2026-11-22T00:00:00Z', now), 'fa 4 dies')
+  assert.equal(expiryText('2026-11-25T20:00:00Z', now), 'avui')
+  assert.equal(expiryText('2026-11-27T12:00:00Z', now), "d'aquí a 2 dies")
+  assert.equal(expiryText('2027-05-25T10:00:00Z', now), "d'aquí a 5 mesos")
+  assert.equal(expiryText('2028-11-26T10:00:00Z', now), "d'aquí a 2 anys")
 })
 
 test('commonName', () => {
