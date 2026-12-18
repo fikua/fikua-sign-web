@@ -16,24 +16,39 @@ import (
 	"github.com/fikua/fikua-digital-signature-service-web/internal/auth"
 	"github.com/fikua/fikua-digital-signature-service-web/internal/config"
 	"github.com/fikua/fikua-digital-signature-service-web/internal/session"
+	"github.com/fikua/fikua-digital-signature-service-web/internal/telemetry"
 	"github.com/fikua/fikua-digital-signature-service-web/internal/web"
 )
 
 func main() {
-	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-	if err := run(log); err != nil {
-		log.Error("portal stopped", "error", err)
+	if err := run(); err != nil {
 		os.Exit(1)
 	}
 }
 
-func run(log *slog.Logger) error {
+func run() (err error) {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	// Logs to stdout, and to the Collector when OTEL_EXPORTER_OTLP_ENDPOINT is set.
+	shutdown, err := telemetry.Setup(ctx, "fikua-sign-web")
+	if err != nil {
+		slog.Error("portal stopped", "error", err)
+		return err
+	}
+	defer func() {
+		// Logged before the flush, so it also reaches the Collector.
+		if err != nil {
+			slog.Error("portal stopped", "error", err)
+		}
+		flush, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = shutdown(flush)
+	}()
+	log := slog.Default()
 	cfg, err := config.FromEnv()
 	if err != nil {
 		return err
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
 
 	realm, err := auth.NewRealm(ctx, cfg.Issuer, cfg.InternalIssuer, cfg.ClientID, cfg.RedirectURL())
 	if err != nil {
@@ -48,7 +63,7 @@ func run(log *slog.Logger) error {
 	sign := auth.NewHandlers(realm, store, cfg.PublicURL.String(), log)
 	server := &http.Server{
 		Addr:              cfg.Listen,
-		Handler:           routes(sign, api.NewProxy(cfg.AdminAPI, log), jwks),
+		Handler:           telemetry.HTTPHandler(routes(sign, api.NewProxy(cfg.AdminAPI, log), jwks)),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      60 * time.Second,

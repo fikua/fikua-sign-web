@@ -25,6 +25,7 @@ import (
 	"github.com/go-jose/go-jose/v4/jwt"
 
 	"github.com/fikua/fikua-digital-signature-service-web/internal/session"
+	"github.com/fikua/fikua-digital-signature-service-web/internal/telemetry"
 )
 
 // Realm is the portal's client in one realm.
@@ -50,7 +51,7 @@ func NewRealm(ctx context.Context, issuer, internal, clientID, redirect string) 
 	if err != nil {
 		return nil, fmt.Errorf("signing key: %w", err)
 	}
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := &http.Client{Timeout: 10 * time.Second, Transport: telemetry.Transport(nil)}
 	keys := oidc.NewRemoteKeySet(oidc.ClientContext(ctx, client), internal+"/protocol/openid-connect/certs")
 	return &Realm{
 		issuer: issuer, internal: internal, clientID: clientID, redirect: redirect, http: client,

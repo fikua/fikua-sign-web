@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/fikua/fikua-digital-signature-service-web/internal/telemetry"
 )
 
 // Prefix is where the portal serves the administration API.
@@ -28,7 +30,8 @@ func NewProxy(base *url.URL, log *slog.Logger) *Proxy {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.ResponseHeaderTimeout = 30 * time.Second
 	rp := &httputil.ReverseProxy{
-		Transport: transport,
+		// Traced, with traceparent: the API's spans join the portal's.
+		Transport: telemetry.Transport(transport),
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.Out.URL.Scheme = base.Scheme
 			pr.Out.URL.Host = base.Host
