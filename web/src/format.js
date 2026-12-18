@@ -101,21 +101,80 @@ export function commonName(dn) {
 }
 
 /**
- * Certificates in use, by issuer: one entry per certificate (sha256) with the
- * credentials that sign with it. Revoked credentials are left out.
+ * The issuing CAs of the test PKI (ADR 0022), by common name: where
+ * pki.fikua.com publishes the CA certificate and its CRL, and the chain.
  */
-export function certificateTree(creds) {
-  const issuers = new Map()
+const PKI_URL = 'https://pki.fikua.com'
+const PKI_CAS = {
+  'Sandbox Persons CA (TEST)': ['sandbox-qtsp', 'ca-persons', 'Sandbox QTSP Root CA (TEST)'],
+  'Sandbox Seals CA (TEST)': ['sandbox-qtsp', 'ca-seals', 'Sandbox QTSP Root CA (TEST)'],
+  'Sandbox Access CA DEV (TEST)': ['sandbox-access', 'ca-access-dev', 'Sandbox Access Root CA (TEST)'],
+  'Sandbox Access CA STG (TEST)': ['sandbox-access', 'ca-access-stg', 'Sandbox Access Root CA (TEST)'],
+  'Sandbox Access CA PRO (TEST)': ['sandbox-access', 'ca-access-pro', 'Sandbox Access Root CA (TEST)'],
+  'Sandbox Access CA OHVEA (TEST)': ['sandbox-access', 'ca-access-ohvea', 'Sandbox Access Root CA (TEST)'],
+}
+
+/** The CA of the test PKI that issued a certificate, or null for any other issuer. */
+export function pkiCa(issuerDn) {
+  const name = commonName(issuerDn)
+  const ca = PKI_CAS[name]
+  if (!ca) return null
+  const [provider, file, root] = ca
+  const base = `${PKI_URL}/${provider}`
+  return { name, provider, root, crt: `${base}/${file}.crt`, crl: `${base}/${file}.crl` }
+}
+
+/** The environment a certificate names in its CN (`… DEV (TEST)`), or ''. */
+export function certEnv(subjectDn) {
+  return /\b(DEV|STG|PRO|OHVEA)\b/.exec(commonName(subjectDn))?.[1] ?? ''
+}
+
+/** expired, expiring (30 days or less) or valid. Only the expiry: the API has no revocation. */
+export function certPhase(cert, now = new Date()) {
+  const days = daysUntil(cert.notAfter, now)
+  return days < 0 ? 'expired' : days <= 30 ? 'expiring' : 'valid'
+}
+
+export const CERT_PHASES = {
+  expired: { label: 'Caducat', tone: 'error' },
+  expiring: { label: 'Caduca aviat', tone: 'warning' },
+  valid: { label: 'Vàlid', tone: 'success' },
+}
+
+/** "fa 3 dies", "avui", "d'aquí a 10 dies", "d'aquí a 5 mesos", "d'aquí a 2 anys". */
+export function expiryText(iso, now = new Date()) {
+  const days = daysUntil(iso, now)
+  if (days === 0) return 'avui'
+  const n = Math.abs(days)
+  const [k, one, many] = n < 60 ? [n, 'dia', 'dies'] : n < 730 ? [Math.floor(n / 30.44), 'mes', 'mesos'] : [Math.floor(n / 365.25), 'any', 'anys']
+  const span = `${k} ${k === 1 ? one : many}`
+  return days < 0 ? `fa ${span}` : `d'aquí a ${span}`
+}
+
+/**
+ * The certificates in use, one row per certificate (sha256) with the
+ * credentials that sign with it, the most urgent first. Revoked credentials are
+ * left out.
+ */
+export function certificateRows(creds, now = new Date()) {
+  const rows = new Map()
   for (const c of creds) {
     if (!c.certificate || c.status === 'revoked') continue
     const cert = c.certificate
-    if (!issuers.has(cert.issuer)) issuers.set(cert.issuer, new Map())
-    const certs = issuers.get(cert.issuer)
-    if (!certs.has(cert.sha256)) certs.set(cert.sha256, { ...cert, credentials: [] })
-    certs.get(cert.sha256).credentials.push(c.id)
+    if (!rows.has(cert.sha256)) {
+      rows.set(cert.sha256, {
+        ...cert, credentials: [], name: commonName(cert.subject), issuerName: commonName(cert.issuer),
+        env: certEnv(cert.subject), ca: pkiCa(cert.issuer), phase: certPhase(cert, now), selfSigned: cert.subject === cert.issuer,
+      })
+    }
+    rows.get(cert.sha256).credentials.push(c.id)
   }
-  return [...issuers].map(([issuer, certs]) => ({ issuer, certificates: [...certs.values()] }))
-    .sort((a, b) => commonName(a.issuer).localeCompare(commonName(b.issuer)))
+  return [...rows.values()].sort((a, b) => new Date(a.notAfter) - new Date(b.notAfter) || a.name.localeCompare(b.name))
+}
+
+/** The rows with a phase ('' for all) whose certificate, issuer or credentials contain the text. */
+export function filterCertificates(rows, q, phase) {
+  return rows.filter(r => (!phase || r.phase === phase) && matches(q, r.name, r.issuerName, r.serialNumber, ...r.credentials))
 }
 
 /** The figures and the warnings of the home page. */
