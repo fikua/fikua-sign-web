@@ -121,6 +121,8 @@ export async function renderCredential(main, id) {
     }
   })
   $('#c-pw', main).addEventListener('click', async e => {
+    // After an await the event has no currentTarget any more.
+    const button = e.currentTarget
     const ok = await confirm({ title: 'Rotar la contrasenya', ok: 'Rota', iconName: 'lock',
       text: 'El certificat i la clau no canvien. La contrasenya anterior pot continuar valent un temps, perquè el client la canviï sense tall.',
       extra: `<div class="field"><label for="m-overlap">L'anterior continua valent</label><select id="m-overlap" data-testid="overlap">
@@ -128,18 +130,20 @@ export async function renderCredential(main, id) {
     if (!ok) return
     const overlap = Number($('#m-overlap').value)
     try {
-      const p = await busy(e.currentTarget, () => api.rotatePassword(c.id, overlap))
+      const p = await busy(button, () => api.rotatePassword(c.id, overlap))
       showSecrets({ eyebrow: 'Contrasenya nova', title: c.id,
         lede: overlapText(overlap),
         rows: [{ label: 'Contrasenya de la credencial (PIN)', value: p.credentialPassword }], next: `#/credencial/${encodeURIComponent(c.id)}` })
     } catch (err) { toast(errorText(err), 'error') }
   })
   $('#c-revoke', main).addEventListener('click', async e => {
+    // After an await the event has no currentTarget any more.
+    const button = e.currentTarget
     const ok = await confirm({ title: `Revocar ${c.id}`, ok: 'Revoca i destrueix la clau', danger: true, iconName: 'trash',
       text: 'La clau es destrueix: no es pot desfer.' + (c.certificate ? ` Cal revocar també el certificat «${commonName(c.certificate.subject)}» a la PKI.` : '') })
     if (!ok) return
     try {
-      await busy(e.currentTarget, () => api.revoke(c.id))
+      await busy(button, () => api.revoke(c.id))
       toast('Credencial revocada')
       await renderCredential(main, id)
     } catch (err) { toast(errorText(err), 'error') }
