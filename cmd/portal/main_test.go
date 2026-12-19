@@ -24,7 +24,7 @@ func TestRoutes(t *testing.T) {
 	jwks, _ := realm.JWKS()
 	base, _ := url.Parse("http://127.0.0.1:1")
 	h := routes(auth.NewHandlers(realm, session.NewStore(time.Minute, time.Hour), "https://dss-admin.example", log),
-		api.NewProxy(base, log), jwks)
+		api.NewProxy(api.SignPrefix, base, log), api.NewProxy(api.CAPrefix, base, log), jwks)
 
 	for _, c := range []struct {
 		method, path string
@@ -37,6 +37,8 @@ func TestRoutes(t *testing.T) {
 		{"POST", "/auth/logout", 200},
 		{"GET", "/api/v1/users", 401},
 		{"POST", "/api/v1/users", 401},
+		{"GET", "/api/ca/v1/certificates", 401},
+		{"POST", "/api/ca/v1/certificates", 401},
 		{"GET", "/", 200},
 		{"POST", "/", 405},
 		{"POST", "/health", 405},

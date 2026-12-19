@@ -34,10 +34,10 @@ export async function signOut() {
 }
 
 /**
- * One call to the administration API. A 401 means the session has ended:
+ * One call to an administration API: Fikua Sign's, or another one's `base`. A 401 means the session has ended:
  * the page goes back to the sign-in.
  */
-export async function call(method, path, { json, text, type, accept = 'application/json' } = {}) {
+export async function call(method, path, { json, text, type, accept = 'application/json', base = '/api/v1' } = {}) {
   const headers = { Accept: accept }
   let body
   if (json !== undefined) {
@@ -48,7 +48,7 @@ export async function call(method, path, { json, text, type, accept = 'applicati
     body = text
   }
   if (method !== 'GET') headers['X-CSRF-Token'] = csrf
-  const res = await fetch('/api/v1' + path, { method, headers, body, credentials: 'same-origin' })
+  const res = await fetch(base + path, { method, headers, body, credentials: 'same-origin' })
   if (res.status === 401) {
     signIn()
     return new Promise(() => {}) // the page is leaving
@@ -59,7 +59,19 @@ export async function call(method, path, { json, text, type, accept = 'applicati
   return payload
 }
 
+const caCall = (method, path, json) => call(method, path, { json, base: '/api/ca/v1' })
+
+export const ca = {
+  me: () => caCall('GET', '/me'),
+  authorities: () => caCall('GET', '/authorities'),
+  certificates: () => caCall('GET', '/certificates'),
+  certificate: id => caCall('GET', `/certificates/${encodeURIComponent(id)}`),
+  issue: request => caCall('POST', '/certificates', request),
+  revoke: (id, reason) => caCall('POST', `/certificates/${encodeURIComponent(id)}/revocation`, { reason }),
+}
+
 export const api = {
+  me: () => call('GET', '/me'),
   users: () => call('GET', '/users'),
   user: id => call('GET', `/users/${encodeURIComponent(id)}`),
   createUser: u => call('POST', '/users', { json: u }),

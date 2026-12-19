@@ -24,6 +24,8 @@ type Config struct {
 	ClientID string
 	// AdminAPI is the base URL of Fikua Sign's administration API, without /admin/v1.
 	AdminAPI *url.URL
+	// CAAPI is the base URL of the Fikua CA service's API, without /admin/v1.
+	CAAPI *url.URL
 	// SessionIdle and SessionMax bound a session: without requests, and in total.
 	SessionIdle time.Duration
 	SessionMax  time.Duration
@@ -78,6 +80,7 @@ func parse(get func(string) string) (Config, error) {
 	}
 	c.PublicURL = absolute("PUBLIC_URL", strings.TrimSuffix(required("PUBLIC_URL"), "/"))
 	c.AdminAPI = absolute("ADMIN_API_URL", strings.TrimSuffix(required("ADMIN_API_URL"), "/"))
+	c.CAAPI = absolute("CA_API_URL", strings.TrimSuffix(required("CA_API_URL"), "/"))
 	absolute("OIDC_ISSUER", c.Issuer)
 	if c.InternalIssuer == "" {
 		c.InternalIssuer = c.Issuer

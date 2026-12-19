@@ -167,7 +167,7 @@ export async function renderUser(main, clientId) {
     // After an await the event has no currentTarget any more.
     const button = e.currentTarget
     const ok = await confirm({ title: 'Nova credencial', ok: 'Crea-la', iconName: 'plus',
-      text: `Fikua Signatura crearà una clau nova per a ${u.clientId}. Quedarà pendent de certificat.` })
+      text: `Fikua Sign crearà una clau nova per a ${u.clientId}. Quedarà pendent de certificat.` })
     if (!ok) return
     try {
       const c = await busy(button, () => api.createCredential(u.clientId))

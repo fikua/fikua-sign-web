@@ -16,6 +16,7 @@ func valid() map[string]string {
 		"OIDC_ISSUER":          "https://auth.fikua.com/realms/fikua",
 		"OIDC_INTERNAL_ISSUER": "http://keycloak:8080/realms/fikua",
 		"ADMIN_API_URL":        "http://fikua-digital-signature-service:9092",
+		"CA_API_URL":           "http://fikua-ca-service:8080",
 	}
 }
 

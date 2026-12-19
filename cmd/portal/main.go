@@ -1,5 +1,6 @@
-// Command portal serves Fikua Sign's administration portal and its backend:
-// sign-in with the realm, the session, and the administration API behind it.
+// Command portal serves Fikua Trust's administration console and its backend:
+// sign-in with the realm, the session, and the administration APIs of Fikua
+// Sign and Fikua CA behind it.
 package main
 
 import (
@@ -63,7 +64,7 @@ func run() (err error) {
 	sign := auth.NewHandlers(realm, store, cfg.PublicURL.String(), log)
 	server := &http.Server{
 		Addr:              cfg.Listen,
-		Handler:           telemetry.HTTPHandler(routes(sign, api.NewProxy(cfg.AdminAPI, log), jwks)),
+		Handler:           telemetry.HTTPHandler(routes(sign, api.NewProxy(api.SignPrefix, cfg.AdminAPI, log), api.NewProxy(api.CAPrefix, cfg.CAAPI, log), jwks)),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      60 * time.Second,
@@ -82,8 +83,8 @@ func run() (err error) {
 	return nil
 }
 
-// routes is the whole portal: health, sign-in, the API behind the session, the page.
-func routes(sign *auth.Handlers, proxy *api.Proxy, jwks []byte) http.Handler {
+// routes is the whole portal: health, sign-in, the APIs behind the session, the page.
+func routes(sign *auth.Handlers, signAPI, caAPI *api.Proxy, jwks []byte) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/health+json")
@@ -97,7 +98,8 @@ func routes(sign *auth.Handlers, proxy *api.Proxy, jwks []byte) http.Handler {
 	mux.HandleFunc("GET /auth/callback", sign.Callback)
 	mux.HandleFunc("GET /auth/session", sign.Session)
 	mux.HandleFunc("POST /auth/logout", sign.Logout)
-	mux.Handle(api.Prefix, sign.Authorized(proxy.Serve))
+	mux.Handle(api.SignPrefix, sign.Authorized(signAPI.Serve))
+	mux.Handle(api.CAPrefix, sign.Authorized(caAPI.Serve))
 	mux.Handle("/", web.Assets())
 	return web.Headers(mux)
 }

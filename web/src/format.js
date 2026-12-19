@@ -192,7 +192,7 @@ export function summary(users, creds, now = new Date()) {
     })),
     ...pending.map(c => ({
       tone: 'warning', title: `${c.id}: pendent de certificat`,
-      text: 'Baixa la CSR, porta-la a la PKI i puja el certificat.',
+      text: 'Emet-li un segell des de Fikua CA: s\'instal·la sol.',
       href: `#/credencial/${encodeURIComponent(c.id)}`,
     })),
     ...(unmanaged.length ? [{

@@ -24,7 +24,7 @@ func TestForwardsToTheAdministrationAPI(t *testing.T) {
 	}))
 	defer upstream.Close()
 	base, _ := url.Parse(upstream.URL)
-	p := NewProxy(base, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	p := NewProxy(SignPrefix, base, slog.New(slog.NewTextHandler(io.Discard, nil)))
 
 	req := httptest.NewRequest("PUT", "/api/v1/credentials/c-1/certificate?x=1", strings.NewReader("PEM"))
 	req.Header.Set("Content-Type", "application/x-pem-file")
@@ -53,7 +53,7 @@ func TestForwardsToTheAdministrationAPI(t *testing.T) {
 
 func TestRefusals(t *testing.T) {
 	base, _ := url.Parse("http://127.0.0.1:1") // nothing listens
-	p := NewProxy(base, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	p := NewProxy(SignPrefix, base, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	w := httptest.NewRecorder()
 	p.Serve(w, httptest.NewRequest("GET", "/api/v1/users", nil), "t")
 	if w.Code != http.StatusBadGateway || !strings.Contains(w.Body.String(), "temporarily_unavailable") {
@@ -76,10 +76,22 @@ func TestBodyLimit(t *testing.T) {
 	}))
 	defer upstream.Close()
 	base, _ := url.Parse(upstream.URL)
-	p := NewProxy(base, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	p := NewProxy(SignPrefix, base, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	w := httptest.NewRecorder()
 	p.Serve(w, httptest.NewRequest("POST", "/api/v1/users", strings.NewReader(strings.Repeat("a", maxBody+1))), "t")
 	if w.Code < 400 {
 		t.Errorf("large body accepted: %d", w.Code)
+	}
+}
+
+func TestEachPrefixIsItsOwnAPI(t *testing.T) {
+	var path string
+	upstream := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { path = r.URL.Path }))
+	defer upstream.Close()
+	base, _ := url.Parse(upstream.URL)
+	p := NewProxy(CAPrefix, base, slog.New(slog.DiscardHandler))
+	p.Serve(httptest.NewRecorder(), httptest.NewRequest("POST", "/api/ca/v1/certificates/ab/revocation", nil), "t")
+	if path != "/admin/v1/certificates/ab/revocation" {
+		t.Errorf("upstream path: %s", path)
 	}
 }
