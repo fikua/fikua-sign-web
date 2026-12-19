@@ -86,7 +86,8 @@ export async function renderCredential(main, id) {
 
   const renewal = c.status === 'active'
   $('#c-cert-flow', main).innerHTML = `<div class="card"><div class="card-hd"><h2>${renewal ? 'Renovar el certificat' : 'Posar-la en marxa'}</h2></div><div class="card-bd">
-    <p>${renewal ? 'Amb la mateixa clau: baixa una CSR nova, porta-la a la PKI i puja el certificat que torni.' : 'La clau ja és al servei. Baixa la CSR, porta-la a la PKI i puja el certificat que torni.'}</p>
+    <p>${renewal ? 'Amb la mateixa clau. Emet el certificat des de Fikua CA i s\'instal·la sol. Si l\'emet una altra CA, porta-li la CSR i puja el certificat que torni.' : 'La clau ja és al servei. Emet el certificat des de Fikua CA i s\'instal·la sol. Si l\'emet una altra CA, porta-li la CSR i puja el certificat que torni.'}</p>
+    <p><a class="btn" href="#/ca/emet" data-testid="issue-for-credential">${icon('shield-check')}Emet-lo des de Fikua CA</a></p>
     <div class="inline-form"><div class="field"><label for="c-subject">Subject de la CSR (opcional)</label><input id="c-subject" class="mono" placeholder="CN=${esc(c.id)}" aria-describedby="h-subject" data-testid="csr-subject"><div class="help" id="h-subject">La CA decideix el subject final.</div></div>
       <button class="btn" type="button" id="c-csr" data-testid="download-csr">${icon('download')}Baixa la CSR</button></div>
     <form id="c-cert" novalidate><div class="valbox flush" aria-live="polite" id="c-val"></div>
@@ -140,7 +141,7 @@ export async function renderCredential(main, id) {
     // After an await the event has no currentTarget any more.
     const button = e.currentTarget
     const ok = await confirm({ title: `Revocar ${c.id}`, ok: 'Revoca i destrueix la clau', danger: true, iconName: 'trash',
-      text: 'La clau es destrueix: no es pot desfer.' + (c.certificate ? ` Cal revocar també el certificat «${commonName(c.certificate.subject)}» a la PKI.` : '') })
+      text: 'La clau es destrueix: no es pot desfer.' + (c.certificate ? ` Cal revocar també el certificat «${commonName(c.certificate.subject)}» a Fikua CA.` : '') })
     if (!ok) return
     try {
       await busy(button, () => api.revoke(c.id))

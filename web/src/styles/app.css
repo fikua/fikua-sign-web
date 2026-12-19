@@ -69,3 +69,35 @@ button.user-dropdown-item{width:100%;background:none;border:0;cursor:pointer;tex
 a.mono,a.mono:visited{color:var(--action-primary)}
 @media (max-width:767px){.hide-sm{display:none}}
 dialog.modal{position:relative;inset:auto;margin:0;border:0;color:inherit}
+/* Pages of a section of the console (Fikua Sign, Fikua CA). */
+.subnav{display:flex;gap:1.25rem;overflow-x:auto;max-width:var(--content-max);margin:0 auto;padding:0 var(--space-lg)}
+.subnav[hidden]{display:none}
+.subnav a{flex:none;display:inline-flex;align-items:center;min-height:2.5rem;font-size:.875rem;color:var(--text-secondary);text-decoration:none;border-bottom:2px solid transparent}
+.subnav a:hover{color:var(--text-primary)}
+.subnav a[aria-current]{color:var(--text-primary);font-weight:600;border-bottom-color:var(--primary-color)}
+@media (max-width:767px){.navbar-nav{gap:0 .9rem}.subnav{padding:0 var(--space-md)}}
+/* Fikua CA. */
+.ca-provider{margin-bottom:var(--space-xl)}
+.ca-provider>h2{font-size:1.15rem;margin:0 0 .2rem}
+.ca-provider .table{margin-top:var(--space-sm)}
+.ca-root td{background:var(--surface-page)}
+.cell-links{white-space:nowrap}
+.cell-links a+a{margin-left:.75rem}
+.type-choice{border:0;margin:0 0 var(--space-lg);padding:0}
+.type-choice legend{font-weight:600;font-size:1.05rem;margin-bottom:.6rem;padding:0}
+.type-choice .profile-grid{margin:0;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr))}
+.type-choice .profile-card{position:relative;display:block}
+.type-choice .profile-card h3{margin-bottom:.3rem}
+.type-choice input{position:absolute;opacity:0;width:1px;height:1px}
+.type-choice .profile-card:has(input:checked){border-color:var(--primary-color);box-shadow:0 0 0 3px var(--primary-halo)}
+.type-choice .profile-card:has(input:checked) .dot{background:var(--primary-color)}
+.type-choice .profile-card:has(input:focus-visible){outline:2px solid var(--primary-color);outline-offset:2px}
+.issue{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,3fr);gap:var(--space-lg);align-items:start}
+.issue-subject{position:sticky;top:9rem}
+.issue-subject h2,.form-part h2{font-size:1rem;margin:0 0 .6rem}
+.issue-subject .cert-kv dd{font-weight:600}
+.form-part+.form-part{border-top:1px solid var(--border-default);margin-top:var(--space-md);padding-top:var(--space-lg)}
+.form-part>p{margin-top:0;font-size:.875rem;color:var(--text-secondary)}
+@media (max-width:900px){.issue{grid-template-columns:1fr}.issue-subject{position:static}}
+.toast--warning{border-left-color:var(--status-warning)}
+.downloads{display:flex;gap:.75rem;flex-wrap:wrap}

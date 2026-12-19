@@ -1,6 +1,11 @@
-# Fikua Sign · administration portal
+# Fikua Trust · administration console
 
-Portal to manage the users, credentials and certificates of [Fikua Sign](https://github.com/fikua/fikua-sign-service) (fikua-sign-service#11), for Fikua's team. `prototype/` keeps the navigable mockup it started from.
+Console of the two services of Fikua Trust, for Fikua's team:
+
+- **[Fikua Sign](https://github.com/fikua/fikua-sign-service)**: users, credentials and the certificates they sign with. Group `dss-admins`.
+- **[Fikua CA](https://github.com/fikua/fikua-ca-service)**: authorities and their CRLs, the register, issuing and revoking certificates (fikua-docs ADR 0024). Group `pki-operators`.
+
+If one service does not respond, or the account is not in its group, its section says so and the other one works. `prototype/` keeps the navigable mockup it started from.
 
 ## How it works
 
@@ -8,16 +13,17 @@ One Go binary serves the page (HTML, CSS and JavaScript built by Vite, embedded)
 
 ```
 browser ──cookie──▶ portal (Go) ──Bearer──▶ Fikua Sign /admin/v1 (port 9092, not routed)
-                       │
+                       ├───────────Bearer──▶ Fikua CA   /admin/v1 (port 8080, not routed)
                        └── Keycloak, realm fikua: code + PKCE, private_key_jwt
 ```
 
-- **Sign-in**: authorization code with PKCE (S256), `state` and `nonce`, client `fikua-sign-web` of the realm `fikua`. The portal authenticates to the realm with a key it makes at start (`private_key_jwt`, ES256): there is no shared secret. Keycloak reads the public key from `/auth/jwks`. TOTP and the group `dss-admins` are the realm's.
+- **Sign-in**: authorization code with PKCE (S256), `state` and `nonce`, client `fikua-sign-web` of the realm `fikua`. The portal authenticates to the realm with a key it makes at start (`private_key_jwt`, ES256): there is no shared secret. Keycloak reads the public key from `/auth/jwks`. TOTP and the groups are the realm's.
 - **Session**: on the server, in memory; the browser only keeps an `HttpOnly`, `Secure`, `SameSite=Strict` cookie with the `__Host-` prefix. The tokens never reach the browser. 30 minutes idle, 8 hours at most; a restart signs everyone out.
-- **API**: `/api/v1/*` goes to `/admin/v1/*` of Fikua Sign with the administrator's access token, renewed with the refresh token. Requests that change something also need the session's CSRF token (`X-CSRF-Token`) and the portal's `Origin`. Only `Accept`, `Content-Type` and `Content-Length` pass; never the browser's cookies.
+- **APIs**: `/api/v1/*` goes to `/admin/v1/*` of Fikua Sign and `/api/ca/v1/*` to that of Fikua CA, with the administrator's access token, renewed with the refresh token. Requests that change something also need the session's CSRF token (`X-CSRF-Token`) and the portal's `Origin`. Only `Accept`, `Content-Type` and `Content-Length` pass; never the browser's cookies.
 - **Page**: CSP without inline script or style and no other origin; fonts self-hosted.
+- **A person's certificate**: the browser makes the P-256 key, its CSR and the `.p12` (`web/src/pki.js`, with [PKI.js](https://pkijs.org/) over WebCrypto). Only the CSR and the person's data reach a server; the key and the password do not. The `.p12` exists only in the page until it is saved. It is encrypted with AES-256 and its MAC is SHA-256: macOS's old `security import` does not read it, `SecPKCS12Import` does.
 
-Fikua Sign checks the token again (issuer, audience `https://dss-admin.fikua.com`, group `dss-admins`) and audits every operation.
+Each service checks the token again (issuer, audience `https://dss-admin.fikua.com`, its group) and audits every operation.
 
 ## Configuration
 
@@ -28,6 +34,7 @@ Fikua Sign checks the token again (issuer, audience `https://dss-admin.fikua.com
 | `OIDC_INTERNAL_ISSUER` | `OIDC_ISSUER` | The same realm from the server (token and keys): `http://keycloak:8080/realms/fikua` |
 | `OIDC_CLIENT_ID` | `fikua-sign-web` | |
 | `ADMIN_API_URL` | | Fikua Sign's administration port: `http://fikua-digital-signature-service:9092` |
+| `CA_API_URL` | | The Fikua CA service: `http://fikua-ca-service:8080` |
 | `SESSION_IDLE`, `SESSION_MAX` | `30m`, `8h` | |
 | `LISTEN_ADDR` | `:8080` | |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES` | | Traces, metrics and logs over OTLP/HTTP to the platform Collector. Without the endpoint, logs only go to stdout |
@@ -43,10 +50,10 @@ make web                  # builds the page into internal/web/dist
 make image                # the production image
 ```
 
-Locally, with a Keycloak with the realms of `fikua-platform-iac/tofu/keycloak` and a Fikua Sign with its administration API:
+Locally, with a Keycloak with the realms of `fikua-platform-iac/tofu/keycloak` and a Fikua Sign and a Fikua CA service:
 
 ```bash
-go run ./cmd/portal       # PUBLIC_URL=http://localhost:5173 OIDC_ISSUER=… ADMIN_API_URL=…
+go run ./cmd/portal       # PUBLIC_URL=http://localhost:5173 OIDC_ISSUER=… ADMIN_API_URL=… CA_API_URL=…
 cd web && npm run dev     # http://localhost:5173, /auth and /api go to :8080
 ```
 

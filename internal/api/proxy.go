@@ -1,5 +1,6 @@
-// Package api passes the portal's /api/v1 requests to Fikua Sign's
-// administration API (/admin/v1) with the administrator's access token.
+// Package api passes the console's requests to the administration API
+// (/admin/v1) of each service of Fikua Trust, with the administrator's access
+// token.
 package api
 
 import (
@@ -14,8 +15,11 @@ import (
 	"github.com/fikua/fikua-digital-signature-service-web/internal/telemetry"
 )
 
-// Prefix is where the portal serves the administration API.
-const Prefix = "/api/v1/"
+// Where the console serves each administration API.
+const (
+	SignPrefix = "/api/v1/"
+	CAPrefix   = "/api/ca/v1/"
+)
 
 // maxBody bounds what a request may send: the largest is a certificate chain.
 const maxBody = 256 << 10
@@ -25,8 +29,9 @@ type Proxy struct {
 	rp *httputil.ReverseProxy
 }
 
-// NewProxy targets the administration API at base (without /admin/v1).
-func NewProxy(base *url.URL, log *slog.Logger) *Proxy {
+// NewProxy passes what is under prefix to the administration API at base
+// (without /admin/v1).
+func NewProxy(prefix string, base *url.URL, log *slog.Logger) *Proxy {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.ResponseHeaderTimeout = 30 * time.Second
 	rp := &httputil.ReverseProxy{
@@ -35,7 +40,7 @@ func NewProxy(base *url.URL, log *slog.Logger) *Proxy {
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.Out.URL.Scheme = base.Scheme
 			pr.Out.URL.Host = base.Host
-			pr.Out.URL.Path = base.Path + "/admin/v1/" + strings.TrimPrefix(pr.In.URL.Path, Prefix)
+			pr.Out.URL.Path = base.Path + "/admin/v1/" + strings.TrimPrefix(pr.In.URL.Path, prefix)
 			pr.Out.URL.RawPath = ""
 			pr.Out.Host = base.Host
 			// Only what the API needs: never the browser's cookies nor its own credentials.
@@ -55,7 +60,7 @@ func NewProxy(base *url.URL, log *slog.Logger) *Proxy {
 			return nil
 		},
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
-			log.WarnContext(r.Context(), "administration API unreachable", "error", err)
+			log.WarnContext(r.Context(), "administration API unreachable", "server.address", base.Hostname(), "error", err)
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusBadGateway)
 			_, _ = w.Write([]byte(`{"error":"temporarily_unavailable"}`))

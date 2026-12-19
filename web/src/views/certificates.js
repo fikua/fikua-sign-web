@@ -51,8 +51,8 @@ function table(rows) {
 }
 
 export async function renderCertificates(main) {
-  const head = intro('Cadena de confiança', 'Certificats',
-    'Els certificats amb què signen les credencials, primer els que caduquen abans. Els emet la PKI; el d\'una credencial s\'instal·la des de la seva fitxa.')
+  const head = intro('Fikua Sign', 'Certificats en ús',
+    'Els certificats amb què signen les credencials, primer els que caduquen abans. Els emet Fikua CA; el d\'una credencial s\'instal·la des de la seva fitxa.')
   main.innerHTML = head + loading()
   let creds
   try {
