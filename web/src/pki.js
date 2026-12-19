@@ -54,7 +54,8 @@ export async function pkcs12({ key, pem, chain = [], password, name }) {
   const protection = () => ({
     password: secret, contentEncryptionAlgorithm: { name: 'AES-CBC', length: 256 }, hmacHashAlgorithm: 'SHA-256', iterationCount: KEY_ITERATIONS,
   })
-  const id = new OctetString({ valueHex: await crypto.subtle.digest('SHA-1', own) })
+  // It only ties the key to its certificate inside the file: any value is valid.
+  const id = new OctetString({ valueHex: await crypto.subtle.digest('SHA-256', own) })
   const ownAttributes = () => [
     new Attribute({ type: OID.friendlyName, values: [new BmpString({ value: name })] }),
     new Attribute({ type: OID.localKeyId, values: [id] }),

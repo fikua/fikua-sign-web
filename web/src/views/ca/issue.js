@@ -131,7 +131,7 @@ async function issueLegal(f) {
   try {
     csr = await api.csr(f.credential, '')
   } catch (err) {
-    throw Object.assign(new Error(), { text: `Fikua Sign no ha donat la CSR. ${errorText(err)}` })
+    throw Object.assign(new Error('no request from Fikua Sign'), { text: `Fikua Sign no ha donat la CSR. ${errorText(err)}` })
   }
   const certificate = await ca.issue(legalBody(f, csr))
   try {

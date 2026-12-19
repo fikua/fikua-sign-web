@@ -47,6 +47,11 @@ const routes = [
   [/^sense-acces$/, '', noAccess],
 ]
 
+function sectionOf(nav) {
+  if (nav === 'index' || !nav) return nav
+  return nav.startsWith('ca') ? 'ca' : 'sign'
+}
+
 function route() {
   const path = decodeURIComponent(location.hash.replace(/^#\/?/, ''))
   if (path !== 'secrets') forgetSecrets()
@@ -62,7 +67,7 @@ function route() {
     }
     return [null, '', m => { m.innerHTML = errorBlock('No existeix', 'Aquesta pàgina no existeix.', '#/') }]
   })()
-  const section = nav === 'index' || !nav ? nav : nav.startsWith('ca') ? 'ca' : 'sign'
+  const section = sectionOf(nav)
   const mark = (a, current, value) => current ? a.setAttribute('aria-current', value) : a.removeAttribute('aria-current')
   $$('[data-nav]').forEach(a => mark(a, a.dataset.nav === nav, 'page'))
   $$('[data-section]').forEach(a => mark(a, a.dataset.section === section, section === 'index' ? 'page' : 'true'))
