@@ -21,7 +21,7 @@ browser ──cookie──▶ portal (Go) ──Bearer──▶ Fikua Sign /admi
 - **Session**: on the server, in memory; the browser only keeps an `HttpOnly`, `Secure`, `SameSite=Strict` cookie with the `__Host-` prefix. The tokens never reach the browser. 30 minutes idle, 8 hours at most; a restart signs everyone out.
 - **APIs**: `/api/v1/*` goes to `/admin/v1/*` of Fikua Sign and `/api/ca/v1/*` to that of Fikua CA, with the administrator's access token, renewed with the refresh token. Requests that change something also need the session's CSRF token (`X-CSRF-Token`) and the portal's `Origin`. Only `Accept`, `Content-Type` and `Content-Length` pass; never the browser's cookies.
 - **Page**: CSP without inline script or style and no other origin; fonts self-hosted.
-- **A person's certificate**: the browser makes the P-256 key, its CSR and the `.p12` (`web/src/pki.js`, with [PKI.js](https://pkijs.org/) over WebCrypto). Only the CSR and the person's data reach a server; the key and the password do not. The `.p12` exists only in the page until it is saved. It is encrypted with AES-256 and its MAC is SHA-256: macOS's old `security import` does not read it, `SecPKCS12Import` does.
+- **A person's certificate**: the browser makes the P-256 key, its CSR and the `.p12` (`web/src/pki.js`, with [PKI.js](https://pkijs.org/) over WebCrypto). Only the CSR and the person's data reach a server; the key and the password do not. The password is typed, or generated in the page. The `.p12` exists only in the page until it is saved. It is encrypted with AES-256 and its MAC is SHA-256: macOS's old `security import` does not read it, `SecPKCS12Import` does.
 
 Each service checks the token again (issuer, audience `https://dss-admin.fikua.com`, its group) and audits every operation.
 

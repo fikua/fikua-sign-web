@@ -1,9 +1,9 @@
 import { api, ca } from '../../api.js'
 import { esc, errorText } from '../../format.js'
 import {
-  ENVIRONMENTS, PASSWORD_MIN, PROFILES, caErrorText, compact, legalBody, legalErrors, legalSubject, passwordErrors, personBody, personErrors, personSubject,
+  ENVIRONMENTS, PASSWORD_MIN, PROFILES, caErrorText, compact, legalBody, legalErrors, legalSubject, newPassword, passwordErrors, personBody, personErrors, personSubject,
 } from '../../ca.js'
-import { $, $$, intro, loading, alertBox, confirm, busy } from '../../ui.js'
+import { $, $$, icon, intro, loading, alertBox, confirm, busy, toast } from '../../ui.js'
 import { EYEBROW, caErrorBlock, subjectList } from './common.js'
 import { showIssued } from './issued.js'
 
@@ -30,7 +30,10 @@ const personForm = corporate => `
     ${field('passportCountry', 'País del passaport', { help: 'Dues lletres: ES, FR...', attrs: 'class="mono" maxlength="2"' })}
   </div></section>
   ${corporate ? `<section class="form-part"><h2>Entitat</h2>${entityFields()}</section>` : ''}
-  <section class="form-part"><h2>Contrasenya del .p12</h2><p>El navegador crea la clau i el fitxer. Ni la clau ni la contrasenya surten d'aquest ordinador.</p><div class="grid2">
+  <section class="form-part"><h2>Contrasenya del .p12</h2><p>El navegador crea la clau i el fitxer. Ni la clau ni la contrasenya surten d'aquest ordinador.</p>
+    <div class="password-actions"><button class="btn sm" type="button" id="i-generate" data-testid="password-generate">${icon('lock')}Genera'n una</button>
+      <button class="btn sm" type="button" id="i-copy" data-testid="password-copy">${icon('copy')}Copia</button>
+      <button class="btn sm" type="button" id="i-show" aria-pressed="false" data-testid="password-show">${icon('eye')}Mostra</button></div><div class="grid2">
     ${field('password', 'Contrasenya', { help: `Com a mínim, ${PASSWORD_MIN} caràcters. No es pot recuperar.`, attrs: 'type="password"', autocomplete: 'new-password' })}
     ${field('repeated', 'Repeteix la contrasenya', { attrs: 'type="password"', autocomplete: 'new-password' })}</div></section>`
 
@@ -116,7 +119,7 @@ async function issuePerson(f, password) {
   const certificate = await issue(personBody(f, csr), sha256)
   try {
     const p12 = await pkcs12({ key, pem: certificate.pem, chain: certificate.chain, password, name: `${f.given} ${f.surname}` })
-    showIssued({ certificate, p12 })
+    showIssued({ certificate, p12, password })
   } catch {
     showIssued({ certificate, warning: 'El certificat és al registre, però el navegador no ha pogut fer el .p12. Revoca\'l a la seva fitxa i torna-ho a provar.' })
   }
@@ -141,6 +144,29 @@ async function issueLegal(f) {
   } catch (err) {
     showIssued({ certificate, warning: `El certificat és al registre, però no s'ha instal·lat a ${f.credential}. ${errorText(err)} Baixa'l i instal·la'l a la fitxa de la credencial.` })
   }
+}
+
+/** The password can be typed or generated; a generated one is shown, to save it. */
+function passwordActions(form) {
+  const inputs = [$('#i-password', form), $('#i-repeated', form)]
+  const show = visible => {
+    inputs.forEach(i => { i.type = visible ? 'text' : 'password' })
+    $('#i-show', form).setAttribute('aria-pressed', String(visible))
+  }
+  $('#i-show', form).addEventListener('click', () => show(inputs[0].type === 'password'))
+  $('#i-generate', form).addEventListener('click', () => {
+    const password = newPassword()
+    inputs.forEach(i => {
+      i.value = password
+      i.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    show(true)
+  })
+  $('#i-copy', form).addEventListener('click', async () => {
+    if (!inputs[0].value) return
+    await navigator.clipboard.writeText(inputs[0].value)
+    toast('Contrasenya copiada')
+  })
 }
 
 /** Only the fields of what is chosen are in the form. */
@@ -199,6 +225,7 @@ function drawForm(main, profile, credentials) {
     refresh()
   })
   refresh()
+  if (person) passwordActions(form)
   form.addEventListener('submit', async e => {
     e.preventDefault()
     const button = e.submitter

@@ -102,3 +102,5 @@ dialog.modal{position:relative;inset:auto;margin:0;border:0;color:inherit}
 .toast--warning{border-left-color:var(--status-warning)}
 .downloads{display:flex;gap:.75rem;flex-wrap:wrap}
 .modal .cert-kvs{margin:0 0 var(--space-lg)}
+.password-actions{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:var(--space-md)}
+.password-actions [aria-pressed=true]{background:var(--segment-checked-bg)}

@@ -79,6 +79,15 @@ export function personErrors(f) {
   })
 }
 
+// Crockford's base 32: no i, l, o or u, so nothing looks like 1 or 0 when it is read or typed.
+const BASE32 = [...'0123456789', ...'abcdefghjkmnpqrstvwxyz']
+
+/** A random password of 20 characters (100 bits), in groups: "k7mwp-3xq9d-...". */
+export function newPassword() {
+  const letters = Array.from(crypto.getRandomValues(new Uint8Array(20)), byte => BASE32[byte & 31])
+  return letters.join('').match(/.{5}/g).join('-')
+}
+
 /** The wrong fields of the password of a .p12. */
 export function passwordErrors(password, repeated) {
   return onlyWrong({

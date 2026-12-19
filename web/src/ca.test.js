@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   compact, nationalIdError, personErrors, personBody, personSubject, passwordErrors, legalErrors, legalBody, legalSubject,
-  fileName, registerRows, filterRegister, providers, crlState, caErrorText, phaseOf, caSummary,
+  fileName, registerRows, filterRegister, providers, crlState, caErrorText, phaseOf, caSummary, newPassword,
 } from './ca.js'
 
 const now = new Date('2026-12-19T10:00:00Z')
@@ -56,6 +56,15 @@ test('a person: the subject before issuing', () => {
 test('password of the .p12', () => {
   assert.deepEqual(passwordErrors('una frase llarga', 'una frase llarga'), {})
   assert.deepEqual(Object.keys(passwordErrors('curta', 'altra')), ['password', 'repeated'])
+})
+
+test('a generated password', () => {
+  const many = Array.from({ length: 200 }, () => newPassword())
+  for (const password of many) assert.match(password, /^([0-9a-hjkmnp-tv-z]{5}-){3}[0-9a-hjkmnp-tv-z]{5}$/)
+  assert.equal(new Set(many).size, many.length)
+  // Every letter comes out.
+  assert.equal(new Set(many.join('').replaceAll('-', '')).size, 32)
+  assert.deepEqual(passwordErrors(many[0], many[0]), {})
 })
 
 test('a legal person: what is wrong', () => {
