@@ -101,3 +101,4 @@ dialog.modal{position:relative;inset:auto;margin:0;border:0;color:inherit}
 @media (max-width:900px){.issue{grid-template-columns:1fr}.issue-subject{position:static}}
 .toast--warning{border-left-color:var(--status-warning)}
 .downloads{display:flex;gap:.75rem;flex-wrap:wrap}
+.modal .cert-kvs{margin:0 0 var(--space-lg)}
