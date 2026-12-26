@@ -1,5 +1,9 @@
 # Fikua Trust · administration console
 
+**State:** Sandbox · running for the test environments of Fikua Ohvea and other systems. What anyone can see: [trust.fikua.com](https://trust.fikua.com/en/).
+
+> **Sandbox project.** Fikua is not a trust service provider. The certificates have no legal validity. The console is only for the people who operate the service.
+
 Console of the two services of Fikua Trust, for Fikua's team:
 
 - **[Fikua Sign](https://github.com/fikua/fikua-sign-service)**: users, credentials and the certificates they sign with. Group `dss-admins`.
