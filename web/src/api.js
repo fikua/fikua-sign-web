@@ -66,6 +66,7 @@ export const ca = {
   authorities: () => caCall('GET', '/authorities'),
   certificates: () => caCall('GET', '/certificates'),
   certificate: id => caCall('GET', `/certificates/${encodeURIComponent(id)}`),
+  testDocuments: () => caCall('GET', '/test-documents'),
   issue: request => caCall('POST', '/certificates', request),
   revoke: (id, reason) => caCall('POST', `/certificates/${encodeURIComponent(id)}/revocation`, { reason }),
 }

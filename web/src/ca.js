@@ -4,8 +4,8 @@ import { certPhase, commonName, CERT_PHASES } from './format.js'
 
 /** What the CA issues (fikua-docs ADR 0022, section 3). */
 export const PROFILES = {
-  person: { label: 'Persona física', note: 'Una persona, amb el seu DNI, NIE o passaport.', kind: 'person' },
-  person_corporate: { label: 'Persona vinculada a una entitat', note: 'Certificat corporatiu: la persona i l\'organització on treballa.', kind: 'person' },
+  person: { label: 'Persona física', note: 'Una persona inventada, amb un document de prova.', kind: 'person' },
+  person_corporate: { label: 'Persona vinculada a una entitat', note: 'Certificat corporatiu: una persona inventada i l\'organització on treballa.', kind: 'person' },
   seal: { label: 'Segell electrònic', note: 'Una organització que segella documents o credencials.', kind: 'legal' },
   wallet: { label: 'Proveïdor de cartera', note: 'Signa les atestacions de les seves carteres.', kind: 'legal' },
   access: { label: 'Accés a la cartera', note: 'Un servei que demana o emet credencials.', kind: 'legal' },
@@ -51,6 +51,28 @@ export function nationalIdError(id) {
   return letter === id.at(-1) ? '' : 'La lletra no correspon al número.'
 }
 
+const DNI = /^IDCES-[0-9]/
+
+/** The test documents of the CA in words: { national, passport }. */
+export function testDocumentTexts({ documents, passport_prefix: prefix }) {
+  const national = documents.filter(d => d.startsWith('IDCES-'))
+  const numbers = of => national.filter(d => DNI.test(d) === of).map(d => d.slice('IDCES-'.length)).join(', ')
+  const passports = documents.filter(d => d.startsWith('PAS')).map(d => `${d.slice(6)} (${d.slice(3, 5)})`)
+  return {
+    national: `Només documents de prova. DNI: ${numbers(true)}. NIE: ${numbers(false)}.`,
+    passport: `Només documents de prova: un número que comenci per ${prefix}${passports.length ? `, o ${passports.join(', ')}` : ''}.`,
+  }
+}
+
+/** '' if the document, as it is in the serialNumber, is one of the CA's test documents. */
+const notForTests = (serialNumber, testDocuments, text) => testDocuments.documents.includes(serialNumber) ? '' : text
+
+function passportError({ passport, passportCountry }, testDocuments) {
+  if (!PASSPORT.test(passport)) return 'De 5 a 20 lletres o xifres.'
+  if (passport.startsWith(testDocuments.passport_prefix)) return ''
+  return notForTests(`PAS${passportCountry}-${passport}`, testDocuments, testDocumentTexts(testDocuments).passport)
+}
+
 function nameError(value, missing) {
   if (!value) return missing
   return [...value].length > NAME_MAX ? `Com a molt, ${NAME_MAX} caràcters.` : ''
@@ -65,15 +87,19 @@ function entityErrors({ entityName, entityId }) {
 
 const onlyWrong = errors => Object.fromEntries(Object.entries(errors).filter(([, text]) => text))
 
-/** The wrong fields of a person's form: {field: text}. */
-export function personErrors(f) {
+/**
+ * The wrong fields of a person's form: {field: text}. `testDocuments` is what
+ * the CA accepts: a person's document must be one that nobody has.
+ */
+export function personErrors(f, testDocuments) {
   const passport = f.document === 'passport'
   return onlyWrong({
     given: nameError(f.given, 'Cal el nom.'),
     surname: nameError(f.surname, 'Calen els cognoms.') ||
       ([...`${f.given} ${f.surname}`].length > NAME_MAX ? `El nom i els cognoms junts, com a molt ${NAME_MAX} caràcters.` : ''),
-    nationalId: passport ? '' : nationalIdError(f.nationalId),
-    passport: passport && !PASSPORT.test(f.passport) ? 'De 5 a 20 lletres o xifres.' : '',
+    nationalId: passport ? '' : nationalIdError(f.nationalId) ||
+      notForTests(`IDCES-${f.nationalId}`, testDocuments, testDocumentTexts(testDocuments).national),
+    passport: passport ? passportError(f, testDocuments) : '',
     passportCountry: passport && !COUNTRY.test(f.passportCountry) ? 'Dues lletres: ES, FR...' : '',
     ...(f.profile === 'person_corporate' ? entityErrors(f) : {}),
   })
