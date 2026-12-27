@@ -22,7 +22,7 @@ const options = list => list.map(([v, l]) => `<option value="${esc(v)}">${esc(l)
 const entityFields = () => `<div class="grid2">${field('entityName', 'Nom de l\'entitat', { attrs: 'maxlength="64"' })}
   ${field('entityId', 'Identificador de l\'entitat', { help: 'Amb el NIF: VATES- i el número. Per exemple, VATES-B00000000.', attrs: 'class="mono"' })}</div>`
 
-const personForm = (corporate, documents) => `
+export const personForm = (corporate, documents) => `
   <div class="flush" data-testid="invented-data">${alertBox('warning', 'Només dades inventades.', ' No hi posis el nom, el document ni cap dada d\'una persona real. Queden al registre durant anys i no es poden canviar.')}</div>
   <section class="form-part"><h2>Persona</h2><div class="grid2">
     ${field('given', 'Nom', { attrs: 'maxlength="64"' })}${field('surname', 'Cognoms', { attrs: 'maxlength="64"' })}
@@ -194,7 +194,7 @@ export async function renderIssue(main) {
   main.innerHTML = head + loading()
   let credentials, testDocuments
   try {
-    const [, documents, list] = await Promise.all([ca.me(), ca.testDocuments(), api.credentials().catch(() => [])])
+    const [, documents, list] = await Promise.all([ca.me(), ca.testDocuments().catch(() => null), api.credentials().catch(() => [])])
     testDocuments = documents
     // Those whose key the service made; the pending ones first.
     credentials = list.filter(c => c.key === 'service' && c.status !== 'revoked').sort((a, b) => (b.status === 'pending') - (a.status === 'pending'))
@@ -211,6 +211,10 @@ export async function renderIssue(main) {
 
 function drawForm(main, profile, { credentials, testDocuments }) {
   const person = PROFILES[profile].kind === 'person'
+  if (person && !testDocuments) {
+    $('#i-body', main).innerHTML = alertBox('error', 'Ara no es pot emetre a una persona.', ' Fikua CA no ha dit quins documents de prova accepta. Torna a carregar la pàgina.')
+    return
+  }
   $('#i-body', main).innerHTML = `<div class="issue"><div class="card"><div class="card-bd"><form id="i-form" novalidate>
       ${person ? personForm(profile === 'person_corporate', testDocumentTexts(testDocuments)) : legalForm(profile === 'access', credentials)}
       <div class="valbox flush" aria-live="polite" id="i-val"></div>
