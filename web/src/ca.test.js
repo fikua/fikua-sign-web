@@ -7,6 +7,7 @@ import {
 
 const now = new Date('2026-12-19T10:00:00Z')
 const person = { profile: 'person', document: 'national', given: 'Núria', surname: 'Puig Test', nationalId: '99999999R' }
+const testDocuments = { documents: ['IDCES-99999999R', 'IDCES-00000000T', 'IDCES-X0000000T', 'PASFR-PAB123456'], passport_prefix: 'TEST' }
 const corporate = { ...person, profile: 'person_corporate', entityName: 'Entitat (TEST)', entityId: 'VATES-B00000000' }
 const passport = { ...person, document: 'passport', nationalId: '', passport: 'PAB123456', passportCountry: 'FR' }
 const seal = {
@@ -24,14 +25,14 @@ test('DNI and NIE: format and letter', () => {
 })
 
 test('a person: what is wrong, field by field', () => {
-  assert.deepEqual(personErrors(person), {})
-  assert.deepEqual(personErrors(passport), {})
-  assert.deepEqual(personErrors(corporate), {})
-  assert.deepEqual(Object.keys(personErrors({ ...person, given: '', surname: '', nationalId: '1' })), ['given', 'surname', 'nationalId'])
-  assert.deepEqual(Object.keys(personErrors({ ...passport, passport: 'a', passportCountry: 'Fr' })), ['passport', 'passportCountry'])
-  assert.deepEqual(Object.keys(personErrors({ ...corporate, entityName: '', entityId: 'B00000000' })), ['entityName', 'entityId'])
+  assert.deepEqual(personErrors(person, testDocuments), {})
+  assert.deepEqual(personErrors(passport, testDocuments), {})
+  assert.deepEqual(personErrors(corporate, testDocuments), {})
+  assert.deepEqual(Object.keys(personErrors({ ...person, given: '', surname: '', nationalId: '1' }, testDocuments)), ['given', 'surname', 'nationalId'])
+  assert.deepEqual(Object.keys(personErrors({ ...passport, passport: 'a', passportCountry: 'Fr' }, testDocuments)), ['passport', 'passportCountry'])
+  assert.deepEqual(Object.keys(personErrors({ ...corporate, entityName: '', entityId: 'B00000000' }, testDocuments)), ['entityName', 'entityId'])
   // The common name is both: 64 characters at most.
-  assert.deepEqual(Object.keys(personErrors({ ...person, given: 'a'.repeat(40), surname: 'b'.repeat(40) })), ['surname'])
+  assert.deepEqual(Object.keys(personErrors({ ...person, given: 'a'.repeat(40), surname: 'b'.repeat(40) }, testDocuments)), ['surname'])
 })
 
 test('a person: the request has only what its type takes', () => {

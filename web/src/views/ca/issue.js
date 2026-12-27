@@ -2,6 +2,7 @@ import { api, ca } from '../../api.js'
 import { esc, errorText } from '../../format.js'
 import {
   ENVIRONMENTS, PASSWORD_MIN, PROFILES, caErrorText, compact, legalBody, legalErrors, legalSubject, newPassword, passwordErrors, personBody, personErrors, personSubject,
+  testDocumentTexts,
 } from '../../ca.js'
 import { $, $$, icon, intro, loading, alertBox, confirm, busy, toast } from '../../ui.js'
 import { EYEBROW, caErrorBlock, subjectList } from './common.js'
@@ -21,12 +22,13 @@ const options = list => list.map(([v, l]) => `<option value="${esc(v)}">${esc(l)
 const entityFields = () => `<div class="grid2">${field('entityName', 'Nom de l\'entitat', { attrs: 'maxlength="64"' })}
   ${field('entityId', 'Identificador de l\'entitat', { help: 'Amb el NIF: VATES- i el número. Per exemple, VATES-B00000000.', attrs: 'class="mono"' })}</div>`
 
-const personForm = corporate => `
+const personForm = (corporate, documents) => `
+  <div class="flush" data-testid="invented-data">${alertBox('warning', 'Només dades inventades.', ' No hi posis el nom, el document ni cap dada d\'una persona real. Queden al registre durant anys i no es poden canviar.')}</div>
   <section class="form-part"><h2>Persona</h2><div class="grid2">
     ${field('given', 'Nom', { attrs: 'maxlength="64"' })}${field('surname', 'Cognoms', { attrs: 'maxlength="64"' })}
     ${field('document', 'Document', { control: `<select>${options([['national', 'DNI o NIE'], ['passport', 'Passaport']])}</select>` })}
-    ${field('nationalId', 'Número del DNI o NIE', { help: 'Amb la lletra. Per a proves, 99999999R.', attrs: 'class="mono"' })}
-    ${field('passport', 'Número del passaport', { attrs: 'class="mono"' })}
+    ${field('nationalId', 'Número del DNI o NIE', { help: documents.national, attrs: 'class="mono"' })}
+    ${field('passport', 'Número del passaport', { help: documents.passport, attrs: 'class="mono"' })}
     ${field('passportCountry', 'País del passaport', { help: 'Dues lletres: ES, FR...', attrs: 'class="mono" maxlength="2"' })}
   </div></section>
   ${corporate ? `<section class="form-part"><h2>Entitat</h2>${entityFields()}</section>` : ''}
@@ -190,9 +192,10 @@ function toggleFields(form) {
 export async function renderIssue(main) {
   const head = intro(EYEBROW, 'Emet un certificat', 'Tots són de proves. Quan l\'emets queda al registre, amb el teu compte com a qui l\'ha aprovat.')
   main.innerHTML = head + loading()
-  let credentials
+  let credentials, testDocuments
   try {
-    const [, list] = await Promise.all([ca.me(), api.credentials().catch(() => [])])
+    const [, documents, list] = await Promise.all([ca.me(), ca.testDocuments(), api.credentials().catch(() => [])])
+    testDocuments = documents
     // Those whose key the service made; the pending ones first.
     credentials = list.filter(c => c.key === 'service' && c.status !== 'revoked').sort((a, b) => (b.status === 'pending') - (a.status === 'pending'))
   } catch (err) {
@@ -203,13 +206,13 @@ export async function renderIssue(main) {
     <fieldset class="type-choice" id="i-types"><legend>Tipus de certificat</legend><div class="profile-grid">${Object.entries(PROFILES).map(([id, p]) => `
       <label class="profile-card"><input type="radio" name="type" value="${id}" data-testid="type-${id}"><h3><span class="dot"></span>${esc(p.label)}</h3><p class="note">${esc(p.note)}</p></label>`).join('')}</div></fieldset>
     <div id="i-body"></div>`
-  $('#i-types', main).addEventListener('change', e => drawForm(main, e.target.value, credentials))
+  $('#i-types', main).addEventListener('change', e => drawForm(main, e.target.value, { credentials, testDocuments }))
 }
 
-function drawForm(main, profile, credentials) {
+function drawForm(main, profile, { credentials, testDocuments }) {
   const person = PROFILES[profile].kind === 'person'
   $('#i-body', main).innerHTML = `<div class="issue"><div class="card"><div class="card-bd"><form id="i-form" novalidate>
-      ${person ? personForm(profile === 'person_corporate') : legalForm(profile === 'access', credentials)}
+      ${person ? personForm(profile === 'person_corporate', testDocumentTexts(testDocuments)) : legalForm(profile === 'access', credentials)}
       <div class="valbox flush" aria-live="polite" id="i-val"></div>
       <div class="form-actions"><button class="btn primary" type="submit" data-testid="issue-submit">Revisa i emet</button></div></form></div></div>
     <aside class="card issue-subject" aria-label="Com quedarà"><div class="card-bd"><h2>Com quedarà</h2><div id="i-subject"></div></div></aside></div>`
@@ -232,7 +235,7 @@ function drawForm(main, profile, credentials) {
     $('#i-val', main).innerHTML = ''
     const f = read(form, profile)
     const [password, repeated] = [$('#i-password', form)?.value, $('#i-repeated', form)?.value]
-    const errors = person ? { ...personErrors(f), ...passwordErrors(password, repeated) } : place(legalErrors(f), f)
+    const errors = person ? { ...personErrors(f, testDocuments), ...passwordErrors(password, repeated) } : place(legalErrors(f), f)
     if (!showErrors(form, errors)) return
     const ok = await confirm({ title: 'Emetre aquest certificat', ok: 'Emet', iconName: 'shield-check',
       text: 'Comprova les dades: un cop emès no es poden canviar, només revocar-lo.', extra: subjectList(subjectOf(f)) })
