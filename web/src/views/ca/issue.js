@@ -22,8 +22,10 @@ const options = list => list.map(([v, l]) => `<option value="${esc(v)}">${esc(l)
 const entityFields = () => `<div class="grid2">${field('entityName', 'Nom de l\'entitat', { attrs: 'maxlength="64"' })}
   ${field('entityId', 'Identificador de l\'entitat', { help: 'Amb el NIF: VATES- i el número. Per exemple, VATES-B00000000.', attrs: 'class="mono"' })}</div>`
 
+const inventedData = `<div class="flush" data-testid="invented-data">${alertBox('warning', 'Només dades inventades.', ' No hi posis el nom, el document ni cap dada d\'una persona real. Queden al registre durant anys i no es poden canviar.')}</div>`
+
 export const personForm = (corporate, documents) => `
-  <div class="flush" data-testid="invented-data">${alertBox('warning', 'Només dades inventades.', ' No hi posis el nom, el document ni cap dada d\'una persona real. Queden al registre durant anys i no es poden canviar.')}</div>
+  ${inventedData}
   <section class="form-part"><h2>Persona</h2><div class="grid2">
     ${field('given', 'Nom', { attrs: 'maxlength="64"' })}${field('surname', 'Cognoms', { attrs: 'maxlength="64"' })}
     ${field('document', 'Document', { control: `<select>${options([['national', 'DNI o NIE'], ['passport', 'Passaport']])}</select>` })}
@@ -39,7 +41,8 @@ export const personForm = (corporate, documents) => `
     ${field('password', 'Contrasenya', { help: `Com a mínim, ${PASSWORD_MIN} caràcters. No es pot recuperar.`, attrs: 'type="password"', autocomplete: 'new-password' })}
     ${field('repeated', 'Repeteix la contrasenya', { attrs: 'type="password"', autocomplete: 'new-password' })}</div></section>`
 
-const legalForm = (access, credentials) => `
+export const legalForm = (access, credentials) => `
+  ${inventedData}
   <section class="form-part"><h2>Entitat</h2>${entityFields()}<div class="grid2">
     ${field('country', 'País', { help: 'Dues lletres.', attrs: 'class="mono" maxlength="2" value="ES"' })}
     ${field('unit', 'Unitat (opcional)', { attrs: 'maxlength="64"' })}
@@ -239,7 +242,7 @@ function drawForm(main, profile, { credentials, testDocuments }) {
     $('#i-val', main).innerHTML = ''
     const f = read(form, profile)
     const [password, repeated] = [$('#i-password', form)?.value, $('#i-repeated', form)?.value]
-    const errors = person ? { ...personErrors(f, testDocuments), ...passwordErrors(password, repeated) } : place(legalErrors(f), f)
+    const errors = person ? { ...personErrors(f, testDocuments), ...passwordErrors(password, repeated) } : place(legalErrors(f, testDocuments), f)
     if (!showErrors(form, errors)) return
     const ok = await confirm({ title: 'Emetre aquest certificat', ok: 'Emet', iconName: 'shield-check',
       text: 'Comprova les dades: un cop emès no es poden canviar, només revocar-lo.', extra: subjectList(subjectOf(f)) })
