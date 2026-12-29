@@ -30,25 +30,25 @@ test('credState', () => {
 
 test('proposeClientId and validClientId', () => {
   assert.equal(proposeClientId('Cooperativa Vallès', 'dev'), 'cooperativa-valles-dev')
-  assert.equal(proposeClientId('  Àltia & Co. ', 'pro'), 'altia-co-pro')
+  assert.equal(proposeClientId('  Àcme & Co. ', 'pro'), 'acme-co-pro')
   assert.equal(proposeClientId('Sandbox EU Scheme Operator', 'ohvea'), 'sandbox-eu-scheme-operator-ohvea')
   assert.equal(proposeClientId('', 'dev'), '')
   const long = proposeClientId('a'.repeat(60), 'local')
   assert.equal(long.length, 41)
   assert.ok(long.endsWith('-local') && validClientId(long))
-  assert.ok(!validClientId('Altia-dev') && !validClientId('-abc') && !validClientId('ab') && !validClientId(undefined))
+  assert.ok(!validClientId('Acme-dev') && !validClientId('-abc') && !validClientId('ab') && !validClientId(undefined))
 })
 
 test('filters', () => {
   const users = [
-    { clientId: 'altia-dev', customer: 'Altia', active: true },
+    { clientId: 'acme-dev', customer: 'Acme', active: true },
     { clientId: 'lab-issuer', customer: 'Laboratori', description: 'Emissor', active: false },
   ]
-  assert.deepEqual(filterUsers(users, 'ALTIA', '').map(u => u.clientId), ['altia-dev'])
+  assert.deepEqual(filterUsers(users, 'ACME', '').map(u => u.clientId), ['acme-dev'])
   assert.deepEqual(filterUsers(users, 'emissor', '').map(u => u.clientId), ['lab-issuer'])
   assert.deepEqual(filterUsers(users, '', 'inactiu').map(u => u.clientId), ['lab-issuer'])
-  const creds = [{ id: 'a-1', clientId: 'altia-dev', status: 'active' }, { id: 'a-2', clientId: 'altia-dev', status: 'pending' }]
-  assert.deepEqual(filterCredentials(creds, 'altia', 'pending').map(c => c.id), ['a-2'])
+  const creds = [{ id: 'a-1', clientId: 'acme-dev', status: 'active' }, { id: 'a-2', clientId: 'acme-dev', status: 'pending' }]
+  assert.deepEqual(filterCredentials(creds, 'acme', 'pending').map(c => c.id), ['a-2'])
 })
 
 test('certificateRows: one row per certificate, the most urgent first', () => {
@@ -86,7 +86,7 @@ test('pkiCa', () => {
 })
 
 test('certEnv', () => {
-  assert.equal(certEnv('CN=EUDIStack Sandbox STG (TEST),O=Altia'), 'STG')
+  assert.equal(certEnv('CN=EUDIStack Sandbox STG (TEST),O=Acme'), 'STG')
   assert.equal(certEnv('CN=Laura Prova'), '')
 })
 
