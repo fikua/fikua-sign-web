@@ -65,15 +65,18 @@ export function testDocumentTexts({ documents, passport_prefix: prefix }) {
   }
 }
 
-const LEGAL_NIF = /^[A-Z]{3}ES-(?:.*[^0-9])?([0-9]{8}[A-Z]|[XYZKLM][0-9]{7}[A-Z])$/
-// Every place where a document can start, also with dots, hyphens or spaces. A
-// longer number does not have a DNI, but a digit can go before a letter.
-const PERSONAL_ID = /(?:(?<![0-9])(?=[0-9])|(?=[XYZKLM]))(?=([0-9XYZKLM](?:[^0-9A-Z]{0,3}[0-9]){7})[^0-9A-Z]{0,3}([A-Z])(?![0-9A-Z]))/g
+const LEGAL_NIF = /^[A-Z]{3}ES-(?:.*\D)?(\d{8}[A-Z]|[XYZKLM]\d{7}[A-Z])$/
+// Every place where a document can start, also with dots, hyphens or spaces.
+const PERSONAL_ID = /(?=([\dXYZKLM](?:[^\dA-Z]{0,3}\d){7})[^\dA-Z]{0,3}([A-Z])(?![\dA-Z]))/g
 
 /** The documents of persons (DNI, NIE, or NIF with K, L or M) in a text. */
 function personalIds(text) {
-  return [...text.toUpperCase().matchAll(PERSONAL_ID)]
-    .map(([, digits, letter]) => digits.replaceAll(/[^0-9A-Z]/g, '') + letter)
+  const upper = text.toUpperCase()
+  // A longer number does not have a DNI, but a digit can go before a letter.
+  const inNumber = at => /^\d\d/.test(upper.slice(Math.max(at - 1, 0), at + 1))
+  return [...upper.matchAll(PERSONAL_ID)]
+    .filter(({ index }) => !inNumber(index))
+    .map(([, digits, letter]) => digits.replaceAll(/[^\dA-Z]/g, '') + letter)
     .filter(id => controlLetter(id) === id.at(-1))
 }
 
