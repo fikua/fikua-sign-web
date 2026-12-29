@@ -66,8 +66,9 @@ export function testDocumentTexts({ documents, passport_prefix: prefix }) {
 }
 
 const LEGAL_NIF = /^[A-Z]{3}ES-(?:.*[^0-9])?([0-9]{8}[A-Z]|[XYZKLM][0-9]{7}[A-Z])$/
-// Every place where a document can start, also with dots, hyphens or spaces.
-const PERSONAL_ID = /(?<![0-9])(?=([0-9XYZKLM](?:[^0-9A-Z]{0,3}[0-9]){7})[^0-9A-Z]{0,3}([A-Z])(?![0-9A-Z]))/g
+// Every place where a document can start, also with dots, hyphens or spaces. A
+// longer number does not have a DNI, but a digit can go before a letter.
+const PERSONAL_ID = /(?:(?<![0-9])(?=[0-9])|(?=[XYZKLM]))(?=([0-9XYZKLM](?:[^0-9A-Z]{0,3}[0-9]){7})[^0-9A-Z]{0,3}([A-Z])(?![0-9A-Z]))/g
 
 /** The documents of persons (DNI, NIE, or NIF with K, L or M) in a text. */
 function personalIds(text) {
@@ -78,13 +79,11 @@ function personalIds(text) {
 
 /**
  * '' if the text has no document of a person, or a test one. Without the list
- * of the CA it says nothing: the CA checks it.
+ * of the CA it says nothing: the CA checks it. `more` are other documents found.
  */
-function personalError(text, testDocuments) {
+function personalError(text, testDocuments, more = []) {
   if (!testDocuments || !text) return ''
-  const nif = LEGAL_NIF.exec(text.toUpperCase())
-  const ids = [...personalIds(text), ...(nif ? [nif[1]] : [])]
-  return ids.every(id => testDocuments.documents.includes(`IDCES-${id}`)) ? ''
+  return [...personalIds(text), ...more].every(id => testDocuments.documents.includes(`IDCES-${id}`)) ? ''
     : `Hi ha el document d'una persona. ${testDocumentTexts(testDocuments).national}`
 }
 
@@ -105,7 +104,7 @@ function nameError(value, missing) {
 function entityErrors({ entityName, entityId }, testDocuments) {
   return {
     entityName: nameError(entityName, 'Cal el nom de l\'entitat.') || personalError(entityName, testDocuments),
-    entityId: ENTITY_ID.test(entityId) ? personalError(entityId, testDocuments) : 'Tipus, país, guionet i número. Per exemple, VATES-B00000000.',
+    entityId: ENTITY_ID.test(entityId) ? personalError(entityId, testDocuments, LEGAL_NIF.exec(entityId.toUpperCase())?.slice(1)) : 'Tipus, país, guionet i número. Per exemple, VATES-B00000000.',
   }
 }
 
