@@ -147,3 +147,14 @@ test('summary of the home page', () => {
   assert.deepEqual([s.issuing, s.valid, s.revoked, s.lateCrls], [2, 1, 1, 1])
   assert.deepEqual(s.alerts.map(a => [a.tone, a.title]), [['error', 'vella: CRL caducada.']])
 })
+
+test('finds the document of a person as the CA does (internal/ca/documents_test.go)', () => {
+  const field = text => 'unit' in legalErrors({ ...seal, unit: text }, testDocuments)
+  for (const text of ['87654321X', 'Segell 87.654.321 - x', 'DNI87654321X', 'ES-X1234567L_dev', 'k 1234567 l', '1 87654321X', '99999999R i 87654321X']) assert.ok(field(text), text)
+  for (const text of ['99.999.999-R', 'Segell 2026-12-29 A', '87654321A', '187654321X', '87654321Xarxa', 'B12345674']) assert.ok(!field(text), text)
+  const id = entityId => 'entityId' in legalErrors({ ...seal, entityId }, testDocuments)
+  for (const entityId of ['VATES-87654321A', 'NTRES-m1234567a', 'VATES-ES87654321X', 'NTRFR-87654321X']) assert.ok(id(entityId), entityId)
+  for (const entityId of ['VATES-99999999R', 'VATES-B12345674', 'VATES-Q1234567C', 'VATCY-87654321A']) assert.ok(!id(entityId), entityId)
+  assert.ok('surname' in personErrors({ ...person, given: '87654321', surname: 'X' }, testDocuments))
+  assert.deepEqual(legalErrors({ ...seal, unit: '87654321X' }, null), {}, 'without the list, the CA decides')
+})

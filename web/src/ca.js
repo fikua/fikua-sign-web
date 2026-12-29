@@ -41,14 +41,15 @@ export const PASSWORD_MIN = 12
 /** "12.345.678-z" → "12345678Z". */
 export const compact = value => String(value ?? '').replace(/[\s.-]/g, '').toUpperCase()
 
+/** The letter that a DNI, a NIE or a NIF with K, L or M must end with. */
+const controlLetter = id => LETTERS[Number(id.slice(0, -1).replace(/^[XYZ]/, c => 'XYZ'.indexOf(c)).replace(/^[KLM]/, '')) % 23]
+
 /** '' if the DNI or NIE is right; if not, what is wrong. */
 export function nationalIdError(id) {
   if (!id) return 'Cal el DNI o el NIE.'
   if (!NATIONAL_ID.test(id)) return 'Un DNI té 8 xifres i una lletra; un NIE, X, Y o Z, 7 xifres i una lletra.'
-  const digits = id.slice(0, -1).replace(/^[XYZ]/, c => 'XYZ'.indexOf(c))
-  const letter = LETTERS[Number(digits) % 23]
   // Not the right letter: the mistake may be in a digit.
-  return letter === id.at(-1) ? '' : 'La lletra no correspon al número.'
+  return controlLetter(id) === id.at(-1) ? '' : 'La lletra no correspon al número.'
 }
 
 const DNI = /^IDCES-[0-9]/
@@ -62,6 +63,29 @@ export function testDocumentTexts({ documents, passport_prefix: prefix }) {
     national: `Només documents de prova. DNI: ${numbers(true)}. NIE: ${numbers(false)}.`,
     passport: `Només documents de prova: un número que comenci per ${prefix}${passports.length ? `, o ${passports.join(', ')}` : ''}.`,
   }
+}
+
+const LEGAL_NIF = /^[A-Z]{3}ES-(?:.*[^0-9])?([0-9]{8}[A-Z]|[XYZKLM][0-9]{7}[A-Z])$/
+// Every place where a document can start, also with dots, hyphens or spaces.
+const PERSONAL_ID = /(?<![0-9])(?=([0-9XYZKLM](?:[^0-9A-Z]{0,3}[0-9]){7})[^0-9A-Z]{0,3}([A-Z])(?![0-9A-Z]))/g
+
+/** The documents of persons (DNI, NIE, or NIF with K, L or M) in a text. */
+function personalIds(text) {
+  return [...text.toUpperCase().matchAll(PERSONAL_ID)]
+    .map(([, digits, letter]) => digits.replaceAll(/[^0-9A-Z]/g, '') + letter)
+    .filter(id => controlLetter(id) === id.at(-1))
+}
+
+/**
+ * '' if the text has no document of a person, or a test one. Without the list
+ * of the CA it says nothing: the CA checks it.
+ */
+function personalError(text, testDocuments) {
+  if (!testDocuments || !text) return ''
+  const nif = LEGAL_NIF.exec(text.toUpperCase())
+  const ids = [...personalIds(text), ...(nif ? [nif[1]] : [])]
+  return ids.every(id => testDocuments.documents.includes(`IDCES-${id}`)) ? ''
+    : `Hi ha el document d'una persona. ${testDocumentTexts(testDocuments).national}`
 }
 
 /** '' if the document, as it is in the serialNumber, is one of the CA's test documents. */
@@ -78,10 +102,10 @@ function nameError(value, missing) {
   return [...value].length > NAME_MAX ? `Com a molt, ${NAME_MAX} caràcters.` : ''
 }
 
-function entityErrors({ entityName, entityId }) {
+function entityErrors({ entityName, entityId }, testDocuments) {
   return {
-    entityName: nameError(entityName, 'Cal el nom de l\'entitat.'),
-    entityId: ENTITY_ID.test(entityId) ? '' : 'Tipus, país, guionet i número. Per exemple, VATES-B00000000.',
+    entityName: nameError(entityName, 'Cal el nom de l\'entitat.') || personalError(entityName, testDocuments),
+    entityId: ENTITY_ID.test(entityId) ? personalError(entityId, testDocuments) : 'Tipus, país, guionet i número. Per exemple, VATES-B00000000.',
   }
 }
 
@@ -94,14 +118,15 @@ const onlyWrong = errors => Object.fromEntries(Object.entries(errors).filter(([,
 export function personErrors(f, testDocuments) {
   const passport = f.document === 'passport'
   return onlyWrong({
-    given: nameError(f.given, 'Cal el nom.'),
+    given: nameError(f.given, 'Cal el nom.') || personalError(f.given, testDocuments),
     surname: nameError(f.surname, 'Calen els cognoms.') ||
-      ([...`${f.given} ${f.surname}`].length > NAME_MAX ? `El nom i els cognoms junts, com a molt ${NAME_MAX} caràcters.` : ''),
+      ([...`${f.given} ${f.surname}`].length > NAME_MAX ? `El nom i els cognoms junts, com a molt ${NAME_MAX} caràcters.` : '') ||
+      personalError(f.surname, testDocuments) || (personalError(f.given, testDocuments) ? '' : personalError(`${f.given} ${f.surname}`, testDocuments)),
     nationalId: passport ? '' : nationalIdError(f.nationalId) ||
       notForTests(`IDCES-${f.nationalId}`, testDocuments, testDocumentTexts(testDocuments).national),
     passport: passport ? passportError(f, testDocuments) : '',
     passportCountry: passport && !COUNTRY.test(f.passportCountry) ? 'Dues lletres: ES, FR...' : '',
-    ...(f.profile === 'person_corporate' ? entityErrors(f) : {}),
+    ...(f.profile === 'person_corporate' ? entityErrors(f, testDocuments) : {}),
   })
 }
 
@@ -153,20 +178,21 @@ const list = value => String(value ?? '').split(/[\s,;]+/).filter(Boolean)
 const named = holder => holder.split(/[-:._]/).filter(word => ENVIRONMENTS.some(([id]) => id === word))
 
 /** The wrong fields of the form of a seal, a wallet provider or an access certificate. */
-export function legalErrors(f) {
+export function legalErrors(f, testDocuments) {
   const access = f.profile === 'access'
   const others = named(f.holder)
   let holder = HOLDER.test(f.holder) ? '' : 'Lletres, xifres, punts i guionets.'
   if (!holder && !access && f.environment && (others.length === 0 || others.some(e => e !== f.environment))) {
     holder = `El nom ha de dir l'entorn triat (${f.environment}), i cap altre.`
   }
+  holder ||= personalError(f.holder, testDocuments)
   const contacts = [...list(f.uris), ...list(f.emails)]
   return onlyWrong({
-    ...entityErrors(f),
+    ...entityErrors(f, testDocuments),
     country: COUNTRY.test(f.country) ? '' : 'Dues lletres: ES, FR, EU...',
-    unit: f.unit ? nameError(f.unit, '') : '',
+    unit: f.unit ? nameError(f.unit, '') || personalError(f.unit, testDocuments) : '',
     commonName: nameError(f.commonName, 'Cal el nom comú.') ||
-      (!access && f.environment && /(DEV|STG|PRO|OHVEA|\(TEST\))/.test(f.commonName) ? 'Sense l\'entorn ni (TEST): els hi posa la CA.' : ''),
+      (!access && f.environment && /(DEV|STG|PRO|OHVEA|\(TEST\))/.test(f.commonName) ? 'Sense l\'entorn ni (TEST): els hi posa la CA.' : '') || personalError(f.commonName, testDocuments),
     environment: access && !f.environment ? 'Cal l\'entorn: cada un té la seva CA.' : '',
     holder,
     host: access && !HOST.test(f.host) ? 'El nom del servidor, sense https://. Per exemple, verifier.example.com.' : '',
